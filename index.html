@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MATH FPS: 四則運算解題生存戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,700;1,600&family=Orbitron:wght@500;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-green: #00ff66;
+            --neon-red: #ff0044;
+            --neon-yellow: #ffe600;
+            --bg-dark: #02040a;
+        }
+
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: var(--bg-dark);
+            color: #fff;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Sci-Fi Glow Effects */
+        .glow-red {
+            text-shadow: 0 0 10px rgba(255, 0, 68, 0.9), 0 0 25px rgba(255, 0, 68, 0.6);
+        }
+        .glow-cyan {
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.9), 0 0 25px rgba(0, 243, 255, 0.6);
+        }
+        .box-glow-cyan {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4), inset 0 0 15px rgba(0, 243, 255, 0.2);
+            border: 1px solid rgba(0, 243, 255, 0.6);
+        }
+        .box-glow-red {
+            box-shadow: 0 0 20px rgba(255, 0, 68, 0.5), inset 0 0 15px rgba(255, 0, 68, 0.3);
+            border: 2px solid rgba(255, 0, 68, 0.8);
+        }
+
+        /* Scanline Overlay Effect */
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 20;
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* Screen Damage & Shake */
+        @keyframes damageFlash {
+            0% { background-color: rgba(255, 0, 68, 0.55); }
+            100% { background-color: transparent; }
+        }
+        .flash-damage {
+            animation: damageFlash 0.35s ease-out forwards;
+        }
+
+        @keyframes screenShake {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-12px, 10px); }
+            40% { transform: translate(12px, -10px); }
+            60% { transform: translate(-8px, -6px); }
+            80% { transform: translate(8px, 6px); }
+            100% { transform: translate(0, 0); }
+        }
+        .shake {
+            animation: screenShake 0.35s ease-in-out;
+        }
+
+        /* FPS Red Dot Sight Overlay */
+        .reticle-ring {
+            width: 50px;
+            height: 50px;
+            border: 2px solid rgba(0, 243, 255, 0.8);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 25;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+        .reticle-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #ff0044;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 25;
+            box-shadow: 0 0 12px #ff0044, 0 0 20px #ff0044;
+        }
+
+        /* Top LED Display Module (as seen in Math FPS) */
+        .led-screen {
+            background: #0a0304;
+            border: 3px solid #ff0044;
+            box-shadow: 0 0 20px rgba(255, 0, 68, 0.6), inset 0 0 15px rgba(255, 0, 68, 0.4);
+            border-radius: 8px;
+        }
+
+        /* Choice Key Button styling */
+        .btn-choice {
+            background: rgba(8, 16, 32, 0.85);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(0, 243, 255, 0.5);
+            transition: all 0.12s ease-in-out;
+        }
+        .btn-choice:hover {
+            background: rgba(0, 243, 255, 0.25);
+            border-color: var(--neon-blue);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.7);
+        }
+        .btn-choice:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        /* Hologram Label above 3D Robots */
+        .robot-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(5, 12, 24, 0.9);
+            border: 2px solid #00f3ff;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.8);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 1.25rem;
+            pointer-events: auto;
+            cursor: pointer;
+            z-index: 15;
+            transition: transform 0.1s ease, border-color 0.2s ease;
+        }
+        .robot-label:hover {
+            border-color: #ff0044;
+            background: rgba(255, 0, 68, 0.25);
+            transform: translate(-50%, -105%) scale(1.1);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen bg-slate-950 scanlines flex flex-col justify-between overflow-hidden relative">
+
+    <div id="threeContainer" class="absolute inset-0 w-full h-full z-0"></div>
+
+    <!-- 2D Overlay Container for 3D Holographic Robot Labels -->
+    <div id="robotLabelsOverlay" class="absolute inset-0 w-full h-full pointer-events-none z-10"></div>
+
+    <!-- FPS Aim Crosshair & Reticle -->
+    <div class="reticle-ring"></div>
+    <div class="reticle-dot"></div>
+
+    <header class="relative z-30 flex flex-col items-center pt-3 px-4 pointer-events-none">
+        
+        <!-- Overhead LED Problem Screen (Matches MATH FPS Steam style) -->
+        <div id="topLedDisplay" class="led-screen px-8 py-2 md:px-14 md:py-3 text-3xl md:text-5xl font-black font-orbitron text-red-500 glow-red tracking-widest flex items-center justify-center space-x-3 pointer-events-auto">
+            <span id="equationText">1 + 3 = ?</span>
+        </div>
+
+        <!-- Upper HUD Stats Strip -->
+        <div class="w-full max-w-5xl flex justify-between items-center mt-2 px-4 py-2 bg-slate-900/80 backdrop-blur-md rounded-xl border border-cyan-500/30 shadow-lg pointer-events-auto">
+            
+            <!-- Player Shield/HP -->
+            <div class="flex items-center space-x-2 md:space-x-3">
+                <div class="text-cyan-400 text-xs md:text-sm font-bold uppercase font-orbitron flex items-center">
+                    <i class="fa-solid fa-shield-halved mr-1.5 text-cyan-300 animate-pulse"></i>SHIELD HP
+                </div>
+                <div id="hpContainer" class="flex space-x-1.5">
+                    <!-- Dynamic HP Hearts/Shield Icons -->
+                </div>
+            </div>
+
+            <!-- Wave Level -->
+            <div class="text-center">
+                <div class="text-[10px] text-slate-400 font-mono tracking-widest uppercase">CORRIDOR WAVE</div>
+                <div id="waveText" class="text-lg md:text-2xl font-black font-orbitron text-yellow-400 glow-yellow">
+                    WAVE 1
+                </div>
+            </div>
+
+            <!-- Combo & Defense Score -->
+            <div class="flex items-center space-x-6">
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-400 font-mono uppercase">COMBO</div>
+                    <div id="comboText" class="text-base md:text-xl font-extrabold text-pink-500 font-orbitron">
+                        0x
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-400 font-mono uppercase">SCORE</div>
+                    <div id="scoreText" class="text-lg md:text-2xl font-black font-orbitron text-cyan-400 glow-cyan">
+                        0000
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="absolute bottom-24 right-6 z-30 pointer-events-none hidden md:flex flex-col items-end bg-slate-900/80 p-3 rounded-xl border border-cyan-500/40 backdrop-blur-md">
+        <div class="text-xs text-cyan-400 font-mono uppercase font-bold tracking-widest mb-1">
+            <i class="fa-solid fa-crosshairs mr-1"></i> PLASMA RIFLE
+        </div>
+        <div class="text-2xl font-black font-orbitron text-cyan-300">
+            SINGLE <span class="text-cyan-500 text-base">| ∞</span>
+        </div>
+        <!-- Shield Gauge Bar -->
+        <div class="w-32 bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-cyan-500/50">
+            <div id="timerProgress" class="bg-cyan-400 h-full w-full transition-all duration-75"></div>
+        </div>
+    </div>
+
+    <div id="startModal" class="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-lg w-full bg-slate-900/95 border-2 border-cyan-500 p-8 rounded-2xl box-glow-cyan">
+            <div class="text-6xl text-cyan-400 mb-4 animate-pulse">
+                <i class="fa-solid fa-crosshairs"></i>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-black font-orbitron text-cyan-300 mb-2 tracking-wide glow-cyan">
+                MATH FPS: SOLVE OR DIE
+            </h1>
+            <p class="text-slate-300 text-sm mb-6 leading-relaxed">
+                入侵機器人部隊正沿著科幻走廊向你逼近！對準上方 LED 屏幕顯示的四則運算題目，迅速選擇或點擊對應正確數值的機器人將其擊滅！
+            </p>
+            <div class="text-left bg-slate-950/80 p-4 rounded-lg border border-slate-800 text-xs text-slate-300 mb-6 space-y-2 font-mono">
+                <p><span class="text-cyan-400 font-bold">🎯 兩種射擊方式：</span> 點擊畫面上方的數字按鈕，或直接滑鼠點擊 3D 機器人！</p>
+                <p><span class="text-cyan-400 font-bold">⌨ 鍵盤快捷鍵：</span> 按數字鍵 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-cyan-300">1</kbd> ~ <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-cyan-300">4</kbd> 快速開火</p>
+                <p><span class="text-red-400 font-bold">⚠️ 時間倒數：</span> 機器人走到面前或答錯皆會引爆扣血！</p>
+            </div>
+            <button id="startBtn" class="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-orbitron font-extrabold text-xl rounded-xl shadow-lg transition transform hover:scale-105 active:scale-95 border border-cyan-300">
+                <i class="fa-solid fa-play mr-2"></i> 開始核心防禦戰
+            </button>
+        </div>
+    </div>
+
+    <div id="gameOverModal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-lg flex flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-md w-full bg-slate-900 border-2 border-red-500/80 p-8 rounded-2xl box-glow-red">
+            <div class="text-6xl text-red-500 mb-3 animate-bounce">
+                <i class="fa-solid fa-skull-crossbones"></i>
+            </div>
+            <h2 class="text-3xl md:text-4xl font-black font-orbitron text-red-500 mb-1 tracking-wider glow-red">
+                MISSION FAILED
+            </h2>
+            <p class="text-slate-400 text-xs font-mono uppercase mb-6">BASE DEFENSE LINE BREACHED</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <div class="text-[11px] text-slate-400">最終得分</div>
+                    <div id="finalScore" class="text-2xl font-bold font-orbitron text-cyan-400">0</div>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <div class="text-[11px] text-slate-400">擊毀機器人</div>
+                    <div id="finalKills" class="text-2xl font-bold font-orbitron text-green-400">0</div>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <div class="text-[11px] text-slate-400">計算正確率</div>
+                    <div id="finalAccuracy" class="text-2xl font-bold font-orbitron text-yellow-400">0%</div>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <div class="text-[11px] text-slate-400">最高連擊 (COMBO)</div>
+                    <div id="finalMaxCombo" class="text-2xl font-bold font-orbitron text-pink-400">0x</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="w-full py-4 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-500 hover:to-pink-500 text-white font-orbitron font-extrabold text-lg rounded-xl shadow-lg transition transform hover:scale-105 active:scale-95 border border-red-400">
+                <i class="fa-solid fa-rotate-right mr-2"></i> 重新開啟防線
+            </button>
+        </div>
+    </div>
+
+    <footer class="relative z-30 p-4 bg-slate-900/90 backdrop-blur-md border-t border-cyan-500/30">
+        <div class="max-w-3xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4" id="optionsContainer">
+            <!-- Choice buttons injected dynamically -->
+        </div>
+    </footer>
+
+    <script>
+        // Synthesized Audio Engine for FPS Sound Effects
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playPlasmaShot() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(1100, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.12);
+            }
+
+            playRobotExplosion() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(160, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(25, this.ctx.currentTime + 0.35);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.35);
+            }
+
+            playDamage() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(90, this.ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playLevelUp() {
+                if (!this.ctx) return;
+                const notes = [300, 450, 600, 900];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.07);
+                    gain.gain.setValueAtTime(0.25, this.ctx.currentTime + idx * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + idx * 0.07 + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + idx * 0.07);
+                    osc.stop(this.ctx.currentTime + idx * 0.07 + 0.14);
+                });
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        const container = document.getElementById('threeContainer');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x02040a, 0.045);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 1.7, 0); // Eye level FPS camera
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        // Ambient & Neon Directional Lighting
+        const ambientLight = new THREE.AmbientLight(0x0a1526, 1.5);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0x00f3ff, 2, 25);
+        pointLight1.position.set(0, 4, -10);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff0044, 2, 25);
+        pointLight2.position.set(0, 4, -22);
+        scene.add(pointLight2);
+
+        function createSciFiCorridor() {
+            const corridorGroup = new THREE.Group();
+
+            // Floor Grid Panels
+            const floorGeo = new THREE.PlaneGeometry(12, 50);
+            const floorMat = new THREE.MeshStandardMaterial({ 
+                color: 0x050a14, 
+                roughness: 0.3, 
+                metalness: 0.8 
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.z = -25;
+            corridorGroup.add(floor);
+
+            // Ceiling with Neon Strips
+            const ceiling = floor.clone();
+            ceiling.position.y = 5;
+            ceiling.rotation.x = Math.PI / 2;
+            corridorGroup.add(ceiling);
+
+            // Left & Right Walls
+            const wallGeo = new THREE.PlaneGeometry(50, 5);
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x070e1b, roughness: 0.5, metalness: 0.7 });
+
+            const leftWall = new THREE.Mesh(wallGeo, wallMat);
+            leftWall.rotation.y = Math.PI / 2;
+            leftWall.position.set(-6, 2.5, -25);
+            corridorGroup.add(leftWall);
+
+            const rightWall = new THREE.Mesh(wallGeo, wallMat);
+            rightWall.rotation.y = -Math.PI / 2;
+            rightWall.position.set(6, 2.5, -25);
+            corridorGroup.add(rightWall);
+
+            // Neon Ceiling/Wall Lights
+            for (let z = -5; z >= -45; z -= 8) {
+                const stripGeo = new THREE.BoxGeometry(0.2, 0.1, 6);
+                const stripMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+                
+                const leftStrip = new THREE.Mesh(stripGeo, stripMat);
+                leftStrip.position.set(-5.9, 4.2, z);
+                corridorGroup.add(leftStrip);
+
+                const rightStrip = new THREE.Mesh(stripGeo, stripMat);
+                rightStrip.position.set(5.9, 4.2, z);
+                corridorGroup.add(rightStrip);
+            }
+
+            scene.add(corridorGroup);
+        }
+        createSciFiCorridor();
+
+        const weaponGroup = new THREE.Group();
+
+        // Gun Body
+        const gunBodyGeo = new THREE.BoxGeometry(0.22, 0.28, 0.9);
+        const gunBodyMat = new THREE.MeshStandardMaterial({ color: 0x1a233a, metalness: 0.9, roughness: 0.2 });
+        const gunBody = new THREE.Mesh(gunBodyGeo, gunBodyMat);
+        weaponGroup.add(gunBody);
+
+        // Barrel with Glowing Core
+        const barrelGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 16);
+        const barrelMat = new THREE.MeshStandardMaterial({ color: 0x0a0f1d, metalness: 0.9 });
+        const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0.02, -0.6);
+        weaponGroup.add(barrel);
+
+        // Neon Glow Strip on Weapon
+        const gunNeonGeo = new THREE.BoxGeometry(0.24, 0.04, 0.6);
+        const gunNeonMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+        const gunNeon = new THREE.Mesh(gunNeonGeo, gunNeonMat);
+        gunNeon.position.set(0, -0.05, -0.1);
+        weaponGroup.add(gunNeon);
+
+        // Holographic Reticle Mount Sight
+        const sightGeo = new THREE.RingGeometry(0.04, 0.05, 16);
+        const sightMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, side: THREE.DoubleSide });
+        const sight = new THREE.Mesh(sightGeo, sightMat);
+        sight.position.set(0, 0.2, -0.3);
+        weaponGroup.add(sight);
+
+        // Position Gun in FPS View
+        weaponGroup.position.set(0.35, -0.35, -0.75);
+        camera.add(weaponGroup);
+        scene.add(camera);
+
+        function create3DRobotMesh(color = 0x00f3ff) {
+            const robot = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0d1829, metalness: 0.8, roughness: 0.3 });
+            const neonMat = new THREE.MeshBasicMaterial({ color: color });
+
+            // Torso
+            const torsoGeo = new THREE.BoxGeometry(1.2, 1.5, 0.8);
+            const torso = new THREE.Mesh(torsoGeo, bodyMat);
+            torso.position.y = 1.6;
+            robot.add(torso);
+
+            // Glowing Chest Core
+            const coreGeo = new THREE.BoxGeometry(0.5, 0.5, 0.82);
+            const core = new THREE.Mesh(coreGeo, neonMat);
+            core.position.y = 1.7;
+            robot.add(core);
+
+            // Head
+            const headGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.position.y = 2.7;
+            robot.add(head);
+
+            // Glowing Visor
+            const visorGeo = new THREE.BoxGeometry(0.6, 0.18, 0.72);
+            const visor = new THREE.Mesh(visorGeo, neonMat);
+            visor.position.y = 2.75;
+            robot.add(visor);
+
+            // Arms
+            const armGeo = new THREE.BoxGeometry(0.35, 1.2, 0.35);
+            const leftArm = new THREE.Mesh(armGeo, bodyMat);
+            leftArm.position.set(-0.9, 1.6, 0);
+            robot.add(leftArm);
+
+            const rightArm = new THREE.Mesh(armGeo, bodyMat);
+            rightArm.position.set(0.9, 1.6, 0);
+            robot.add(rightArm);
+
+            // Legs
+            const legGeo = new THREE.BoxGeometry(0.4, 1.3, 0.4);
+            const leftLeg = new THREE.Mesh(legGeo, bodyMat);
+            leftLeg.position.set(-0.4, 0.65, 0);
+            robot.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(legGeo, bodyMat);
+            rightLeg.position.set(0.4, 0.65, 0);
+            robot.add(rightLeg);
+
+            return robot;
+        }
+
+        const laserBeams = [];
+        const explosionParticles = [];
+
+        function fireLaserToTarget(targetVec) {
+            audio.playPlasmaShot();
+
+            // Gun Recoil Animation
+            weaponGroup.position.z = -0.6;
+            setTimeout(() => { weaponGroup.position.z = -0.75; }, 80);
+
+            // Create Plasma Laser Bolt
+            const laserGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.5, 8);
+            const laserMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+            const laser = new THREE.Mesh(laserGeo, laserMat);
+
+            const startPos = new THREE.Vector3();
+            weaponGroup.getWorldPosition(startPos);
+            laser.position.copy(startPos);
+
+            laser.lookAt(targetVec);
+            laser.rotateX(Math.PI / 2);
+
+            scene.add(laser);
+
+            laserBeams.push({
+                mesh: laser,
+                target: targetVec.clone(),
+                speed: 1.2
+            });
+        }
+
+        function trigger3DExplosion(pos, colorHex = 0x00f3ff) {
+            audio.playRobotExplosion();
+
+            for (let i = 0; i < 30; i++) {
+                const pGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+                const pMat = new THREE.MeshBasicMaterial({ color: colorHex });
+                const particle = new THREE.Mesh(pGeo, pMat);
+                particle.position.copy(pos);
+
+                const velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.35,
+                    (Math.random() - 0.5) * 0.35 + 0.1,
+                    (Math.random() - 0.5) * 0.35
+                );
+
+                scene.add(particle);
+                explosionParticles.push({
+                    mesh: particle,
+                    vel: velocity,
+                    life: 1.0
+                });
+            }
+        }
+
+        let gameState = 'START';
+        let hp = 5;
+        const maxHp = 5;
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let wave = 1;
+        let questionsAnswered = 0;
+        let correctAnswers = 0;
+
+        let activeRobots = []; // Holds 3D robot instances and answer labels
+        let currentProblem = null;
+        let advanceSpeed = 0.025; // Speed at which robots advance down corridor
+
+        function generateMathProblem(currentWave) {
+            let operators = ['+'];
+            if (currentWave >= 2) operators.push('-');
+            if (currentWave >= 3) operators.push('*');
+            if (currentWave >= 4) operators.push('/');
+
+            const op = operators[Math.floor(Math.random() * operators.length)];
+            let num1, num2, answer;
+
+            switch (op) {
+                case '+':
+                    num1 = Math.floor(Math.random() * (8 + currentWave * 4)) + 1;
+                    num2 = Math.floor(Math.random() * (8 + currentWave * 4)) + 1;
+                    answer = num1 + num2;
+                    break;
+                case '-':
+                    num1 = Math.floor(Math.random() * (12 + currentWave * 4)) + 4;
+                    num2 = Math.floor(Math.random() * num1) + 1;
+                    answer = num1 - num2;
+                    break;
+                case '*':
+                    num1 = Math.floor(Math.random() * 8) + 2;
+                    num2 = Math.floor(Math.random() * 8) + 2;
+                    answer = num1 * num2;
+                    break;
+                case '/':
+                    num2 = Math.floor(Math.random() * 7) + 2;
+                    answer = Math.floor(Math.random() * 8) + 1;
+                    num1 = num2 * answer;
+                    break;
+            }
+
+            const options = new Set();
+            options.add(answer);
+
+            while (options.size < 4) {
+                let offset = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1);
+                let wrong = answer + offset;
+                if (wrong >= 0) options.add(wrong);
+            }
+
+            const optionsArr = Array.from(options).sort(() => Math.random() - 0.5);
+
+            let displayOp = op === '*' ? '×' : (op === '/' ? '÷' : op);
+
+            return {
+                text: `${num1} ${displayOp} ${num2} = ?`,
+                answer: answer,
+                options: optionsArr
+            };
+        }
+
+        // DOM UI Elements
+        const hpContainer = document.getElementById('hpContainer');
+        const scoreText = document.getElementById('scoreText');
+        const comboText = document.getElementById('comboText');
+        const waveText = document.getElementById('waveText');
+        const equationText = document.getElementById('equationText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const robotLabelsOverlay = document.getElementById('robotLabelsOverlay');
+        const timerProgress = document.getElementById('timerProgress');
+
+        const startModal = document.getElementById('startModal');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+
+        function updateHpUI() {
+            hpContainer.innerHTML = '';
+            for (let i = 0; i < maxHp; i++) {
+                const heart = document.createElement('i');
+                if (i < hp) {
+                    heart.className = 'fa-solid fa-shield text-cyan-400 text-sm md:text-lg drop-shadow-[0_0_8px_rgba(0,243,255,0.8)]';
+                } else {
+                    heart.className = 'fa-solid fa-shield text-slate-800 text-sm md:text-lg';
+                }
+                hpContainer.appendChild(heart);
+            }
+        }
+
+        function updateDashboardUI() {
+            scoreText.innerText = score.toString().padStart(4, '0');
+            comboText.innerText = `${combo}x`;
+            waveText.innerText = `WAVE ${wave}`;
+        }
+
+        function spawnWaveRobots() {
+            // Clear existing 3D robots
+            activeRobots.forEach(r => {
+                scene.remove(r.mesh);
+                if (r.labelEl && r.labelEl.parentNode) {
+                    r.labelEl.parentNode.removeChild(r.labelEl);
+                }
+            });
+            activeRobots = [];
+            robotLabelsOverlay.innerHTML = '';
+
+            currentProblem = generateMathProblem(wave);
+            equationText.innerText = currentProblem.text;
+
+            advanceSpeed = 0.02 + (wave - 1) * 0.008;
+
+            // X offsets for corridor placement
+            const xPositions = [-3.2, -1.1, 1.1, 3.2];
+            const shuffledX = xPositions.sort(() => Math.random() - 0.5);
+
+            optionsContainer.innerHTML = '';
+
+            currentProblem.options.forEach((value, idx) => {
+                const robotMesh = create3DRobotMesh(value === currentProblem.answer ? 0x00ff66 : 0x00f3ff);
+                const initialZ = -22 - (Math.random() * 3);
+                robotMesh.position.set(shuffledX[idx], 0, initialZ);
+                scene.add(robotMesh);
+
+                // Create 2D Holographic HTML Label pinned to 3D Robot
+                const labelEl = document.createElement('div');
+                labelEl.className = 'robot-label';
+                labelEl.innerHTML = `<span>${value}</span>`;
+                labelEl.onclick = () => shootAnswer(value);
+                robotLabelsOverlay.appendChild(labelEl);
+
+                activeRobots.push({
+                    mesh: robotMesh,
+                    value: value,
+                    isCorrect: value === currentProblem.answer,
+                    labelEl: labelEl
+                });
+
+                // Create Bottom HUD Choice Button
+                const btn = document.createElement('button');
+                btn.className = 'btn-choice py-3 px-4 rounded-xl text-white font-orbitron text-xl md:text-2xl font-bold flex items-center justify-between shadow-lg';
+                btn.innerHTML = `
+                    <span>${value}</span>
+                    <span class="bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-xs px-2 py-0.5 rounded font-mono">${idx + 1}</span>
+                `;
+                btn.onclick = () => shootAnswer(value);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function shootAnswer(selectedValue) {
+            if (gameState !== 'PLAYING') return;
+
+            questionsAnswered++;
+            const targetRobot = activeRobots.find(r => r.value === selectedValue);
+
+            if (targetRobot) {
+                const robotWorldPos = new THREE.Vector3();
+                targetRobot.mesh.getWorldPosition(robotWorldPos);
+                robotWorldPos.y += 1.8; // Aim at chest
+
+                fireLaserToTarget(robotWorldPos);
+            }
+
+            if (selectedValue === currentProblem.answer) {
+                // Correct Shoot!
+                correctAnswers++;
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                score += 100 + combo * 25;
+
+                if (targetRobot) {
+                    const pos = targetRobot.mesh.position.clone();
+                    pos.y += 1.8;
+                    trigger3DExplosion(pos, 0x00ff66);
+                }
+
+                // Check Wave Progression every 5 correct
+                const nextWave = Math.floor(correctAnswers / 5) + 1;
+                if (nextWave !== wave) {
+                    wave = nextWave;
+                    audio.playLevelUp();
+                }
+
+                updateDashboardUI();
+                setTimeout(spawnWaveRobots, 250);
+            } else {
+                // Incorrect Answer!
+                combo = 0;
+                hp--;
+                audio.playDamage();
+                triggerScreenDamage();
+
+                if (targetRobot) {
+                    const pos = targetRobot.mesh.position.clone();
+                    pos.y += 1.8;
+                    trigger3DExplosion(pos, 0xff0044);
+                }
+
+                updateHpUI();
+                updateDashboardUI();
+
+                if (hp <= 0) {
+                    triggerGameOver();
+                } else {
+                    setTimeout(spawnWaveRobots, 250);
+                }
+            }
+        }
+
+        function handleRobotsBreach() {
+            if (gameState !== 'PLAYING') return;
+            combo = 0;
+            hp--;
+            audio.playDamage();
+            triggerScreenDamage();
+
+            updateHpUI();
+            updateDashboardUI();
+
+            if (hp <= 0) {
+                triggerGameOver();
+            } else {
+                spawnWaveRobots();
+            }
+        }
+
+        function triggerScreenDamage() {
+            document.body.classList.add('flash-damage', 'shake');
+            setTimeout(() => {
+                document.body.classList.remove('flash-damage', 'shake');
+            }, 350);
+        }
+
+        function startGame() {
+            audio.init();
+            hp = maxHp;
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            wave = 1;
+            questionsAnswered = 0;
+            correctAnswers = 0;
+            gameState = 'PLAYING';
+
+            startModal.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+
+            updateHpUI();
+            updateDashboardUI();
+            spawnWaveRobots();
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            const accuracy = questionsAnswered > 0 ? Math.round((correctAnswers / questionsAnswered) * 100) : 0;
+
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('finalKills').innerText = correctAnswers;
+            document.getElementById('finalAccuracy').innerText = `${accuracy}%`;
+            document.getElementById('finalMaxCombo').innerText = `${maxCombo}x`;
+
+            gameOverModal.classList.remove('hidden');
+        }
+
+        // Raycaster for Direct 3D Mouse Shooting
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('click', (e) => {
+            if (gameState !== 'PLAYING') return;
+            
+            // Avoid clicking bottom controls triggering twice
+            if (e.target.closest('footer') || e.target.closest('header') || e.target.closest('.robot-label')) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const meshes = activeRobots.map(r => r.mesh);
+            const intersects = raycaster.intersectObjects(meshes, true);
+
+            if (intersects.length > 0) {
+                let hitObj = intersects[0].object;
+                while (hitObj.parent && hitObj.parent !== scene) {
+                    hitObj = hitObj.parent;
+                }
+                const hitRobot = activeRobots.find(r => r.mesh === hitObj);
+                if (hitRobot) {
+                    shootAnswer(hitRobot.value);
+                }
+            }
+        });
+
+        // Keyboard Shortcuts (Key 1 to 4)
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== 'PLAYING' || !currentProblem) return;
+            const key = parseInt(e.key);
+            if (key >= 1 && key <= 4) {
+                const selectedIndex = key - 1;
+                if (currentProblem.options[selectedIndex] !== undefined) {
+                    shootAnswer(currentProblem.options[selectedIndex]);
+                }
+            }
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (gameState === 'PLAYING') {
+                let closestZ = -100;
+
+                // Advance Robots down corridor toward camera
+                activeRobots.forEach(r => {
+                    r.mesh.position.z += advanceSpeed;
+
+                    if (r.mesh.position.z > closestZ) {
+                        closestZ = r.mesh.position.z;
+                    }
+
+                    // Project 3D Robot Position to 2D Screen for Holographic Label
+                    const robotHeadPos = r.mesh.position.clone();
+                    robotHeadPos.y += 3.3; // Above head
+                    robotHeadPos.project(camera);
+
+                    const x = (robotHeadPos.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-(robotHeadPos.y * 0.5) + 0.5) * window.innerHeight;
+
+                    r.labelEl.style.left = `${x}px`;
+                    r.labelEl.style.top = `${y}px`;
+
+                    // Check Breach Threshold
+                    if (r.mesh.position.z >= -1.5) {
+                        handleRobotsBreach();
+                    }
+                });
+
+                // Update HUD Timer Progress Bar
+                const progressPct = Math.max(0, Math.min(100, (1 - (closestZ + 22) / 20.5) * 100));
+                timerProgress.style.width = `${progressPct}%`;
+            }
+
+            // Animate Laser Bolts
+            for (let i = laserBeams.length - 1; i >= 0; i--) {
+                const l = laserBeams[i];
+                l.mesh.position.lerp(l.target, l.speed);
+                if (l.mesh.position.distanceTo(l.target) < 0.5) {
+                    scene.remove(l.mesh);
+                    laserBeams.splice(i, 1);
+                }
+            }
+
+            // Animate 3D Explosion Particles
+            for (let i = explosionParticles.length - 1; i >= 0; i--) {
+                const p = explosionParticles[i];
+                p.mesh.position.add(p.vel);
+                p.life -= 0.04;
+                p.mesh.scale.multiplyScalar(0.92);
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    explosionParticles.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Responsive Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        updateHpUI();
+        animate();
+    </script>
+</body>
+</html>
